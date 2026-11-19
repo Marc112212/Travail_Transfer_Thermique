@@ -70,7 +70,7 @@ with st.sidebar:
                                      min_value=0.0, max_value=20.0,
                                      value=2.0, step=0.5)
         puissance_cable = st.number_input("Puissance maximale du câble (W/m)",
-                                          min_value=0, value=30.0, step=5.0)
+                                          min_value=0.0, value=30.0, step=5.0)
         st.markdown("**Scénario extrême de dimensionnement**")
         t_extreme = st.number_input("Air, scénario extrême (°C)",
                                     min_value=-80.0, max_value=20.0,
