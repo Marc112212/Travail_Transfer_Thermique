@@ -1,8 +1,5 @@
 """Interface Streamlit pour la simulation - hors sol avec traçage.
 
-À placer dans le MÊME dossier que simulation_hors_sol_tracage.py.
-Exécution : python -m streamlit run app_streamlit.py
-
 Application prévue pour une exécution locale, par une personne à la fois.
 """
 from __future__ import annotations
