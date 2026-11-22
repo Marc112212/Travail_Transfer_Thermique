@@ -145,8 +145,10 @@ def _integre_profils(t_entree, t_air, vent, q_cable, conserver_profil=False):
         # Dittus-Boelter en turbulent, comme dans le calcul initial du TP.
         # n=0.3 lorsque l'eau perd de la chaleur, n=0.4 quand elle en reçoit.
         # Le signe du transfert est obtenu de T_eq = T_air + q' R_vers_air.
+        facteur_f = (0.79 * np.log(re) - 1.64) ** (-2)
         n_db = np.where(t_air + q_cable*r_vers_air > t, 0.4, 0.3)
-        nu_t = 0.023*np.maximum(re,4000.)**0.8*pr**n_db
+        nu_t = ((facteur_f / 8.0) * (re - 1000.0) * pr /
+            (1.0 + 12.7 * np.sqrt(facteur_f / 8.0) * (pr ** (2.0 / 3.0) - 1.0)))
         # Sous Re = 4000, interpolation illustrative vers Nu=3.66 laminaire,
         # mais les hypothèses d'écoulement développée et paroi isotherme
         # peuvent ne pas être justifiées : avertissement dans l'interface.
