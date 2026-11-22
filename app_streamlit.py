@@ -11,7 +11,23 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-import simulation_hors_sol_tracage as modele
+import simulation_hors_sol_tracage as cas3
+import Simul_sol_tracage as cas1
+import Simul_sol_no_trac as cas2
+
+with st.sidebar:
+    choix_modele = st.selectbox(
+        "Configuration",
+        ["Sol — Préchauffage à l'entrée", "Sol — Traçage", "Hors sol — Traçage"],
+    )
+
+if choix_modele == "Sol — Préchauffage à l'entrée":
+    modele = cas2
+elif choix_modele == "Sol — Traçage":
+    modele = cas1
+else:
+    modele = cas3
+
 
 st.set_page_config(
     page_title="GMC-3005 | Traçage thermique",
@@ -54,12 +70,28 @@ with st.sidebar:
         k_paroi = st.number_input("Conductivité paroi (W/m·K)",
                                   min_value=0.001, value=0.40, step=0.05,
                                   format="%.3f")
+        
         st.markdown("**Isolation et convection**")
         ep_isolant = st.number_input("Épaisseur isolant (mm)",
                                      min_value=1.0, value=50.0, step=5.0)
         k_isolant = st.number_input("Conductivité isolant (W/m·K)",
                                     min_value=0.001, value=0.035, step=0.005,
                                     format="%.3f")
+        
+        st.markdown("**Paramètres du sol (enfouissement)**")
+        profondeur_sol = st.number_input("Profondeur d'enfouissement (m)",
+                                          min_value=0.2, value=1.0, step=0.1)
+        k_sol = st.number_input("Conductivité du sol (W/m·K)",
+                                 min_value=0.05, value=1.0, step=0.1, format="%.2f")
+        t_sol_defaut = st.number_input("Température du sol par défaut (°C)",
+                                        min_value=-40.0, max_value=20.0, value=-20.0, step=1.0)
+        
+        st.markdown("**Paramètres du sol et préchauffage à l'entrée**")
+        puissance_prechauffage_max = st.number_input(
+            "Puissance max. du préchauffeur à l'entrée (kW)",
+            min_value=0.0, value=500.0, step=25.0
+        )
+
         st.caption("hᵢ sera calculé automatiquement avec Re, Pr et Nu selon la température locale de l’eau.")
         mode_props = st.selectbox(
             "Source des propriétés de l'eau",
@@ -96,17 +128,29 @@ config = {
     "LONGUEUR_M": longueur,
     "DIAMETRE_INTERIEUR_M": diametre / 1000.0,
     "DEBIT_M3_JOUR": debit,
+
     "EPAISSEUR_PAROI_M": ep_paroi / 1000.0,
     "K_PAROI_W_MK": k_paroi,
+
     "EPAISSEUR_ISOLANT_M": ep_isolant / 1000.0,
     "K_ISOLANT_W_MK": k_isolant,
+
+    "PROFONDEUR_SOL_M": profondeur_sol,
+    "K_SOL_W_MK": k_sol,
+    "T_SOL_DEFAUT_C": t_sol_defaut,
+
     "MODE_PROPRIETES_EAU": mode_props,
     "N_SEGMENTS": int(nb_segments),
     "T_ENTREE_EAU_C": t_entree,
     "T_SECURITE_C": t_securite,
+
     "PUISSANCE_CABLE_MAX_W_M": puissance_cable,
+    "PUISSANCE_PRECHAUFFAGE_MAX_KW": puissance_prechauffage_max,
+
     "T_AIR_DIMENSIONNEMENT_C": t_extreme,
     "VENT_DIMENSIONNEMENT_M_S": vent_extreme,
+
+    
 }
 
 if lancer:
@@ -126,6 +170,7 @@ if lancer:
             extreme = pd.DataFrame({
                 "date_heure": [pd.Timestamp("2025-01-01 00:00:00")],
                 "temperature_C": [t_extreme],
+                "temperature_sol_C": [t_sol_defaut],
                 "vent_m_s": [vent_extreme],
                 "temperature_eau_entree_C": [t_eau_extreme],
             })
@@ -168,8 +213,10 @@ puissance_requise_max_kw = (float(resultat["tracage_requis_W_m"].max())
                              * cfg["LONGUEUR_M"] / 1000.0)
 nb_non_protege = int((~resultat["conduite_protegee"]).sum())
 nb_depassements = int((~resultat["capacite_suffisante"]).sum())
-puissance_installee_kw = (cfg["PUISSANCE_CABLE_MAX_W_M"]
-                          * cfg["LONGUEUR_M"] / 1000.0)
+if choix_modele == "Sol — Préchauffage à l'entrée":
+    puissance_installee_kw = cfg["PUISSANCE_PRECHAUFFAGE_MAX_KW"]
+else:
+    puissance_installee_kw = cfg["PUISSANCE_CABLE_MAX_W_M"] * cfg["LONGUEUR_M"] / 1000.0
 diesel_equiv_l = (energie_kwh /
                   (modele.RENDEMENT_GENERATRICE * modele.PCI_DIESEL_KWH_L))
 
