@@ -154,10 +154,10 @@ config = {
 }
 
 if lancer:
-    if t_entree < t_securite and fichier_meteo is None:
+    if t_entree < t_securite and fichier_meteo is None and choix_modele != "Sol — Préchauffage à l'entrée":
         st.error("L'eau à l'entrée est plus froide que le seuil de sécurité : "
                  "un préchauffage à la station serait nécessaire.")
-    elif t_eau_extreme < t_securite:
+    elif t_eau_extreme < t_securite and choix_modele != "Sol — Préchauffage à l'entrée":
         st.error("Dans le scénario extrême, l'eau à l'entrée est sous le "
                  "seuil de sécurité. Le modèle actuel ne simule pas le préchauffage.")
     else:
@@ -166,6 +166,9 @@ if lancer:
                 setattr(modele, nom, valeur)
             donnees = (modele.meteo_de_demonstration() if fichier_meteo is None
                        else modele.charger_meteo(fichier_meteo))
+            if hasattr(modele, "T_SOL_DEFAUT_C"):
+                donnees = donnees.copy()
+                donnees["temperature_sol_C"] = float(t_sol_defaut)
             sorties = modele.simuler(donnees)
             extreme = pd.DataFrame({
                 "date_heure": [pd.Timestamp("2025-01-01 00:00:00")],

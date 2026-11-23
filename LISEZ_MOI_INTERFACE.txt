@@ -1,0 +1,37 @@
+INTERFACE WEB - GMC-3005 : conduite hors sol avec tracage thermique
+
+1. Conservez ces fichiers ensemble dans le meme dossier :
+   - app_streamlit.py
+   - simulation_hors_sol_tracage.py
+   - requirements_interface.txt
+
+2. Sur Windows, double-cliquez sur lancer_interface_windows.bat.
+   AUTRE METHODE (terminal dans ce dossier) :
+      py -m pip install -r requirements_interface.txt
+      py -m streamlit run app_streamlit.py
+
+3. Le navigateur ouvre normalement l'interface a http://localhost:8501
+4. Modifiez les parametres a gauche et cliquez « Lancer la simulation ».
+5. Un fichier meteo CSV peut etre importe (colonnes : date_heure,
+   temperature_C, vent_m_s ; option : temperature_eau_entree_C).
+6. Sans CSV, le programme utilise une annee SYNTHETIQUE de demonstration.
+   Ne pas utiliser les valeurs de demonstration dans le rapport.
+
+Limites : ecoulement quasi stationnaire, debit constant, cable modulable,
+aucune defaillance ni arret de pompage; voir l'onglet « Hypotheses ».
+
+
+MISE A JOUR : PROPRIETES VARIABLES
+- Les propriétés de l eau rho, cp, mu et k sont recalculées dans chaque segment.
+- h_i est déterminé par une corrélation interne (Dittus-Boelter turbulent).
+- En mode table, aucune bibliothèque additionnelle n est nécessaire.
+- Pour utiliser CoolProp (facultatif), installer : py -m pip install CoolProp
+- Redémarrer Streamlit après installation pour faire apparaître l option CoolProp.
+- Pour simuler une conduite sans traçage, choisir 0 W/m (la station n est pas modélisée).
+- Des températures sous 0 C signalent un risque, pas une simulation de formation de glace.
+- Les propriétés sont évaluées à environ 1 atm pour la table, à 2 bars pour CoolProp.
+- Source de la table : https://engineerunderground.com/reference/water-properties-table/
+
+Pour activer CoolProp avec le nouveau lanceur Windows :
+  .venv\Scripts\python.exe -m pip install CoolProp
+  Fermer puis relancer Streamlit pour voir CoolProp dans le menu.

@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-
+import sys
 from proprietes_eau import proprietes_eau, COOLPROP_DISPONIBLE
 
 # --------------------- Paramètres géométriques et thermiques ----------------
@@ -287,3 +287,86 @@ def simuler(data, epaisseur_isolant_m=None):
     resultat['capacite_suffisante'] = besoins <= PUISSANCE_CABLE_MAX_W_M + 0.0013
     resultat['erreur_bilan_W'] = calc['erreur_bilan_W']
     return resultat
+
+import sys
+
+
+def resume_et_exporter(resultat, est_demo):
+    # Les entrées sont horaires : somme(kW * 1 h) = kWh.
+    energie_kwh = float(resultat['prechauffage_installe_kW'].sum())
+    puissance_max_kw = float(resultat['prechauffage_installe_kW'].max())
+    puissance_requise_max_kw = float(resultat['prechauffage_requis_kW'].max())
+    diesel_equiv_l = energie_kwh / (RENDEMENT_GENERATRICE * PCI_DIESEL_KWH_L)
+    n_defaillances = int((~resultat['conduite_protegee']).sum())
+    n_capacite = int((~resultat['capacite_suffisante']).sum())
+
+    print('\n--- Conduite ENFOUIE dans le SOL avec PRÉCHAUFFAGE À L\'ENTRÉE ---')
+    print(f'Source météo : {"SYNTHÉTIQUE - TEST" if est_demo else "CSV fourni"}')
+    print(f'Période : {resultat.date_heure.iloc[0]} à {resultat.date_heure.iloc[-1]}')
+
+    # Scénario extrême séparé de la météo annuelle
+    situation_extreme = pd.DataFrame({
+        'date_heure': [pd.Timestamp('2025-01-01')],
+        'temperature_C': [T_AIR_DIMENSIONNEMENT_C],
+        'temperature_sol_C': [T_SOL_DIMENSIONNEMENT_C],
+        'vent_m_s': [VENT_DIMENSIONNEMENT_M_S],
+    })
+    puissance_dimensionnement = float(
+        simuler(situation_extreme)['prechauffage_requis_kW'].iloc[0]
+    )
+
+    print(f'Puissance max. appelée (météo fournie) : {puissance_max_kw:,.1f} kW')
+    print(f'Puissance requise max. (météo fournie) : {puissance_requise_max_kw:,.1f} kW')
+    print(f'Puissance de DIMENSIONNEMENT (scénario extrême) : {puissance_dimensionnement:,.1f} kW')
+    print(f'Énergie totale de préchauffage : {energie_kwh:,.0f} kWh')
+    print(f'Diesel équivalent en centrale : {diesel_equiv_l:,.0f} L (hypothèses)')
+    print(f'Heures de capacité insuffisante : {n_capacite}')
+    print(f'Heures sous la température de sécurité : {n_defaillances}')
+    print(f'Température préchauffée max. à l\'entrée : {resultat.T_entree_prechauffee_C.max():.2f} °C')
+    print(f'Température minimale en sortie : {resultat.T_sortie_C.min():.2f} °C')
+    if est_demo:
+        print('NE PAS UTILISER CES RÉSULTATS NUMÉRIQUES DANS LE RAPPORT FINAL.')
+
+    fichier = DOSSIER_SORTIE / 'resultats_sol_prechauffage.csv'
+    resultat.to_csv(fichier, index=False)
+    print(f'Résultats sauvegardés : {fichier}')
+
+    fig, axes = plt.subplots(2, 1, figsize=(11, 7), sharex=True)
+    axes[0].plot(resultat['date_heure'], resultat['temperature_sol_C'],
+                 label='Sol', linewidth=0.8)
+    axes[0].plot(resultat['date_heure'], resultat['T_entree_prechauffee_C'],
+                 label='Eau préchauffée (entrée)', linewidth=0.8)
+    axes[0].plot(resultat['date_heure'], resultat['T_sortie_C'],
+                 label='Eau à la sortie', linewidth=1.0)
+    axes[0].axhline(T_SECURITE_C, linestyle='--', color='tab:red',
+                    label='Seuil de sécurité')
+    axes[0].set_ylabel('Température (°C)')
+    axes[0].legend()
+    axes[0].grid(alpha=0.3)
+
+    axes[1].plot(resultat['date_heure'], resultat['prechauffage_installe_kW'],
+                 linewidth=0.8)
+    axes[1].set_ylabel('Préchauffage (kW)')
+    axes[1].set_xlabel('Date')
+    axes[1].grid(alpha=0.3)
+
+    titre = 'Simulation horaire — conduite enfouie avec préchauffage à l\'entrée'
+    if est_demo:
+        titre += ' (MÉTÉO SYNTHÉTIQUE : EXEMPLE)'
+    fig.suptitle(titre)
+    fig.tight_layout()
+    image = DOSSIER_SORTIE / 'profil_sol_prechauffage.png'
+    fig.savefig(image, dpi=160)
+    plt.close(fig)
+    print(f'Graphique sauvegardé : {image}')
+
+
+def main():
+    chemin = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    donnees = charger_meteo(chemin)
+    resultats = simuler(donnees)
+    resume_et_exporter(resultats, est_demo=(chemin is None))
+
+
+if __name__ == '__main__':
+    main()
